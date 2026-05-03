@@ -314,6 +314,41 @@ informationPlot <- ggplot(INFO_HIST, aes(x = value, fill = Metric)) +
   ) +
   theme_minimal()
 
+# Variance inflation factor
+VIF_DATA <- countries_df %>%
+  select(COUNTRY_NAME, VIF_LABOUR, VIF_CAPITAL, DECISION_COR) %>%
+  distinct()
+
+vifLabourPlot <- ggplot(VIF_DATA, aes(x = VIF_LABOUR)) +
+  geom_histogram(bins = 25, fill = "blue", color = "white", alpha = 0.7) +
+  labs(
+    x = "Return to Scale",
+    y = "Count",
+    title = "Distribution of Return to Scale",
+    subtitle = "Constant Return at Red Line"
+  ) +
+  theme_minimal()
+
+vifCapitalPlot <- ggplot(VIF_DATA, aes(x = VIF_CAPITAL)) +
+  geom_histogram(bins = 25, fill = "purple", color = "white", alpha = 0.7) +
+  labs(
+    x = "Return to Scale",
+    y = "Count",
+    title = "Distribution of Return to Scale",
+    subtitle = "Constant Return at Red Line"
+  ) +
+  theme_minimal()
+
+vifCapitalPlot <- ggplot(VIF_DATA, aes(x = VIF_CAPITAL)) +
+  geom_histogram(bins = 25, fill = "purple", color = "white", alpha = 0.7) +
+  labs(
+    x = "Return to Scale",
+    y = "Count",
+    title = "Distribution of Return to Scale",
+    subtitle = "Constant Return at Red Line"
+  ) +
+  theme_minimal()
+
 ## Data Analysis
 # Technology Plot
 TECHNOLOGY_RANK <- countries_df %>%

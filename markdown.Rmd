@@ -264,17 +264,20 @@ for (i in seq_along(countries_data)) {
       LABOUR_ELASTICITY = B[2],
       CAPITAL_ELASTICITY = B[3],
       # Test of Significant and Correlation
-      DECISION_MODEL = as.vector(FSTAT_MODEL > CRIT_MODEL),
-      DECISION_LABOUR = abs(TSTAT_LABOUR) > abs(CRIT_LABOUR),
-      DECISION_CAPITAL = abs(TSTAT_CAPITAL) > abs(CRIT_CAPITAL),
-      DECISION_COR = as.vector(TSTAT_COR > CRIT_COR),
+      DECISION_MODEL = as.vector(FSTAT_MODEL >= CRIT_MODEL),
+      DECISION_LABOUR = abs(TSTAT_LABOUR) >= abs(CRIT_LABOUR),
+      DECISION_CAPITAL = abs(TSTAT_CAPITAL) >= abs(CRIT_CAPITAL),
+      DECISION_COR = as.vector(TSTAT_COR >= CRIT_COR),
       # Regression Diagnostic
       R = as.vector(R),
       R_ADJUSTED = as.vector(R_ADJUSTED),
       MSE = as.vector(MSE),
       AIC = as.vector(AIC),
-      BIC = as.vector(BIC)
+      BIC = as.vector(BIC),
+      VIF_LABOUR= C[5] / solve(t(country$L) %*% country$L),
+      VIF_CAPITAL = C[9] / solve(t(country$K) %*% country$K)
     )
+
 }
 
 ```
@@ -377,6 +380,37 @@ informationPlot <- ggplot(INFO_HIST, aes(x = value, fill = Metric)) +
   theme_minimal()
 
 informationPlot
+
+```
+
+```{r vif}
+VIF_DATA <- countries_df %>%
+  select(COUNTRY_NAME, VIF_LABOUR, VIF_CAPITAL, DECISION_COR) %>%
+  distinct()
+
+vifLabourPlot <- ggplot(VIF_DATA, aes(x = VIF_LABOUR)) +
+  geom_histogram(bins = 25, fill = "blue", color = "white", alpha = 0.7) +
+  labs(
+    x = "Return to Scale",
+    y = "Count",
+    title = "Distribution of Return to Scale",
+    subtitle = "Constant Return at Red Line"
+  ) +
+  theme_minimal()
+
+vifLabourPlot
+
+vifCapitalPlot <- ggplot(VIF_DATA, aes(x = VIF_CAPITAL)) +
+  geom_histogram(bins = 25, fill = "purple", color = "white", alpha = 0.7) +
+  labs(
+    x = "Return to Scale",
+    y = "Count",
+    title = "Distribution of Return to Scale",
+    subtitle = "Constant Return at Red Line"
+  ) +
+  theme_minimal()
+
+vifCapitalPlot
 
 ```
 
