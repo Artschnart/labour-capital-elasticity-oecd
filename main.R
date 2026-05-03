@@ -1,20 +1,4 @@
----
-title: "Estimating Labour and Capital Elasticity of Output of OECD Countries with Regression"
-author: "Puttipong Kasemchaipan"
-date: "2026-03-12"
-output: 
-  html_document:
-    toc: true
-    toc_float: true
-    theme: cosmo
----
-
-
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
-```
-
-```{r library}
+## Library
 # Data Cleaning and Visualisation
 library(ggplot2)
 library(tidyverse)
@@ -26,23 +10,12 @@ library(geometry)
 # KPSS Test
 library(urca)
 
-```
-
-# Part 1: Data Preparation
-First, let us read the data-set
-```{r dataset}
-# Read the data-set
+## Read the data-set
 dfL <- read.csv("L.csv", header = TRUE)
-glimpse(dfL)
 dfK <- read.csv("K.csv", header = TRUE)
-glimpse(dfK)
 dfY <- read.csv("Y.csv", header = TRUE)
-glimpse(dfY)
 
-```
-We want the list of OECD country, consider
-```{r SetOperation}
-# Exact country codes from 3 different data-sets
+## Exact country codes from 3 different data-sets
 LCOUNTRIES <- unique(dfL$REF_AREA)
 KCOUNTRIES <- unique(dfK$REF_AREA)
 YCOUNTRIES <- unique(dfY$Country.Code)
@@ -53,13 +26,7 @@ OCED_Countries <- intersect(LCOUNTRIES, KCOUNTRIES)
 # Exact OECD countries from World Bank Data-set
 COUNTRIES_CODE <- intersect(OCED_Countries, YCOUNTRIES)
 
-rm(LCOUNTRIES, KCOUNTRIES, YCOUNTRIES, OCED_Countries)
-
-glimpse(COUNTRIES_CODE)
-```
-
-Now, let us exact variables that we want
-```{r Normalise-Merge}
+## Variables
 # Labour Variable
 dfL <- dfL %>% 
   filter(REF_AREA %in% COUNTRIES_CODE & 
@@ -68,7 +35,6 @@ dfL <- dfL %>%
   select(Reference.area, REF_AREA, TIME_PERIOD, OBS_VALUE) %>%
   rename(COUNTRY_NAME = Reference.area) %>%
   mutate(OBS_VALUE = log(OBS_VALUE))
-glimpse(dfL)
 
 # Capital Variable
 dfK <- dfK %>% 
@@ -77,7 +43,6 @@ dfK <- dfK %>%
   select(Reference.area, REF_AREA, TIME_PERIOD, OBS_VALUE) %>%
   rename(COUNTRY_NAME = Reference.area) %>%
   mutate(OBS_VALUE = log(OBS_VALUE))
-glimpse(dfK)
 
 # GDP Variable
 dfY <- dfY %>% 
@@ -101,10 +66,7 @@ dfY <- dfY %>%
   ) %>%
   select(COUNTRY_NAME, REF_AREA, TIME_PERIOD, OBS_VALUE)
 
-glimpse(dfY)
-```
-Now, it time to create a data-set for each country
-```{r Mapping}
+# Mapping
 countries_data <- map(COUNTRIES_CODE, function(code) {
   L <- dfL %>% filter(REF_AREA == code)
   K <- dfK %>% filter(REF_AREA == code)
@@ -119,20 +81,11 @@ countries_data <- map(COUNTRIES_CODE, function(code) {
       K = OBS_VALUE
     ) %>%
     drop_na(Y, L, K)
-    }
-  )
-rm(dfY, dfL, dfK)
+}
+)
 
-glimpse(countries_data[[1]])
-```
+## KPSS Test
 
-### Test for Stationery with KPSS Test
-- H0: Is Stationary
-- Ha: Isn't Stationary
-
-Reject if teststat > cval.
-
-```{r KPSS-Test}
 # alpha value option for urcla library: 0.1, 0.05, 0.025, 0.01
 a <- c(1,2,3,4)
 # Order of Integration Vector
@@ -141,14 +94,14 @@ I <- numeric(length(COUNTRIES_CODE))
 # Performing KPSS Test twice
 for (i in 1:2) {
   # Perform KPSS Test for each country
-    KPSS_TABLE <- lapply(countries_data, function(df) {
+  KPSS_TABLE <- lapply(countries_data, function(df) {
     sapply(3:5, function(j) { # Checking Y, L, K for each country
       testStat = ur.kpss(df[[j]])@teststat
       testCrit = ur.kpss(df[[j]])@cval[a[1]] # alpha = 0.05
       testStat > testCrit
     })
   })
-
+  
   # Create boolean table for our test decision
   KPSS_TABLE <- do.call(rbind, KPSS_TABLE)
   
@@ -156,34 +109,34 @@ for (i in 1:2) {
   nullIndex <- which(
     apply(KPSS_TABLE, 1, function(x)
       any(is.na(x))
-      )
     )
-
+  )
+  
   if (length(nullIndex) > 0) {
     countries_data <- countries_data[-nullIndex]
     COUNTRIES_CODE <- COUNTRIES_CODE[-nullIndex]
     I <- I[-nullIndex]
     KPSS_TABLE <- KPSS_TABLE[-nullIndex, ]
   }
-
+  
   # Update Order of Integration information
   rowDiff <- apply(KPSS_TABLE, 1, any)
   I[rowDiff] <- I[rowDiff] + 1
-
+  
   # Create deep copy to remap countries_data
   countries_data_copy <- countries_data
   countries_data_isNotStationary <- countries_data_copy[!rowDiff]
   countries_data_isNotStationary <- lapply(countries_data_isNotStationary,
                                            function(df) {
-    df %>% # differentiate data
-      mutate(
-        Y = Y - lag(Y),
-        L = L - lag(L),
-        K = K - lag(K)
-      ) %>%
-      slice(-1) # Remove the first row
-  })
-
+                                             df %>% # differentiate data
+                                               mutate(
+                                                 Y = Y - lag(Y),
+                                                 L = L - lag(L),
+                                                 K = K - lag(K)
+                                               ) %>%
+                                               slice(-1) # Remove the first row
+                                           })
+  
   countries_data <- countries_data_copy
   countries_data[!rowDiff] <- countries_data_isNotStationary
   
@@ -193,15 +146,8 @@ for (i in 1:2) {
 for (i in seq_along(countries_data)) {
   countries_data[[i]]$I <- I[i]
 }
-rm(countries_data_copy, countries_data_isNotStationary,
-   KPSS_TABLE, nullIndex, rowDiff, a, i)
 
-I
-length(I)
-```
-
-# Part 2: Regression Analysis
-```{r r-Regression}
+## Regression Analysis
 a <- 0.05 # alpha value
 for (i in seq_along(countries_data)) {
   # Get country
@@ -233,7 +179,7 @@ for (i in seq_along(countries_data)) {
   SST <- t(Y) %*% (In - J / n) %*% Y
   SSR <- t(Y) %*% (H - J / n) %*% Y
   SSE <- SST - SSR
-
+  
   MSR <- SSR / df1
   
   # ---  Estimator of prediction error ---
@@ -280,15 +226,8 @@ for (i in seq_along(countries_data)) {
       BIC = as.vector(BIC)
     )
 }
-rm(AIC, B, BIC, C, FSTAT_MODEL, H, In, J, MSE, MSR, R, R_ADJUSTED,
-   SSE, SSR, SST, TSTAT_COR, X, Y, YHat, a,
-   CRIT_CAPITAL, CRIT_COR, CRIT_LABOUR, CRIT_MODEL,
-   df1, df2, i, k, n, p, TSTAT_CAPITAL, TSTAT_LABOUR)
-```
 
-# Part 3: Test, Model Selection, and Panel Analysis
-## 3.1: Tests
-```{r decision-map}
+## Significant Tests
 countries_df <- do.call(rbind, countries_data)
 
 # Create Dataframe for Decision Heatmap
@@ -303,19 +242,19 @@ DECISION_MAP <- countries_df %>%
   mutate(COUNTRY_NAME = 
            factor(COUNTRY_NAME, 
                   levels = rev(sort(unique(COUNTRY_NAME)))
-                  )
-         )
+           )
+  )
 # Rearrange Tests Type
 DECISION_MAP <- DECISION_MAP %>%
   mutate(
     TEST_NAME = factor(TEST_NAME,
-      levels = c("DECISION_MODEL", "DECISION_COR", "DECISION_LABOUR", "DECISION_CAPITAL"),
-      labels = c("Model", "Correlation", "Labour", "Capital")
+                       levels = c("DECISION_MODEL", "DECISION_COR", "DECISION_LABOUR", "DECISION_CAPITAL"),
+                       labels = c("Model", "Correlation", "Labour", "Capital")
     )
   )
 
-ggplot(DECISION_MAP, aes(x = TEST_NAME, y = COUNTRY_NAME, fill = decision)) +
-geom_tile(color='white') +
+decisionPlot <- ggplot(DECISION_MAP, aes(x = TEST_NAME, y = COUNTRY_NAME, fill = decision)) +
+  geom_tile(color='white') +
   labs(
     title = "Decision Map for 28 Countries",
     subtitle = "True means reject H0, False means fail to reject H0",
@@ -325,10 +264,8 @@ geom_tile(color='white') +
   ) +
   theme_minimal()
 
-```
-
-## 3.2 Model Selection
-```{r R-histogram}
+## Model Selection
+# R-squared Histogram
 R_HIST <- countries_df %>%
   select(R, R_ADJUSTED) %>%
   distinct() %>%
@@ -338,7 +275,7 @@ R_HIST <- countries_df %>%
     values_to = "value"
   )
 
-ggplot(R_HIST, aes(x = value, fill = Metric)) +
+R2Plot <- ggplot(R_HIST, aes(x = value, fill = Metric)) +
   geom_histogram(alpha = 0.5, bins = 15) +
   labs(
     x = "Value",
@@ -348,9 +285,7 @@ ggplot(R_HIST, aes(x = value, fill = Metric)) +
   ) +
   theme_minimal()
 
-```
-
-```{r information-histogram}
+# Information Histogram
 INFO_HIST <- countries_df %>%
   select(MSE, AIC, BIC) %>%
   distinct() %>%
@@ -363,7 +298,7 @@ INFO_HIST <- countries_df %>%
     group = ifelse(Metric == "MSE", "MSE", "AIC & BIC")
   )
 
-ggplot(INFO_HIST, aes(x = value, fill = Metric)) +
+informationPlot <- ggplot(INFO_HIST, aes(x = value, fill = Metric)) +
   geom_histogram(alpha = 0.5, position = "identity", bins = 15) +
   facet_wrap(~group, scales = "free") +
   scale_fill_manual(values = c(
@@ -379,20 +314,18 @@ ggplot(INFO_HIST, aes(x = value, fill = Metric)) +
   ) +
   theme_minimal()
 
-```
-
-## 3.3 Data Analysis
-```{r technology-rank}
+## Data Analysis
+# Technology Plot
 TECHNOLOGY_RANK <- countries_df %>%
   select(COUNTRY_NAME, TECHNOLOGY, DECISION_COR) %>%
   distinct() %>%
   arrange(desc(TECHNOLOGY)) %>%
   mutate(rank = row_number())
 
-ggplot(TECHNOLOGY_RANK, 
-       aes(x = reorder(COUNTRY_NAME, TECHNOLOGY), 
-           y = TECHNOLOGY,
-           fill = DECISION_COR)) +
+techPlot <- ggplot(TECHNOLOGY_RANK, 
+                   aes(x = reorder(COUNTRY_NAME, TECHNOLOGY), 
+                       y = TECHNOLOGY,
+                       fill = DECISION_COR)) +
   geom_col(alpha=0.75) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
   geom_text(aes(label = rank), hjust = -0.2, size = 3) +
@@ -409,9 +342,8 @@ ggplot(TECHNOLOGY_RANK,
   ) +
   theme_minimal() +
   theme(legend.position = "none")
-```
 
-```{r}
+# Return of Scale Plot and Histogram
 RETURN_RANK <- countries_df %>%
   select(COUNTRY_NAME, LABOUR_ELASTICITY, CAPITAL_ELASTICITY, DECISION_COR) %>%
   distinct() %>%
@@ -419,10 +351,10 @@ RETURN_RANK <- countries_df %>%
   arrange(desc(RETURN_TO_SCALE)) %>%
   mutate(rank = row_number())
 
-ggplot(RETURN_RANK, 
-       aes(x = reorder(COUNTRY_NAME, RETURN_TO_SCALE), 
-           y = RETURN_TO_SCALE,
-           fill = DECISION_COR)) +
+returnPlot <- ggplot(RETURN_RANK, 
+                     aes(x = reorder(COUNTRY_NAME, RETURN_TO_SCALE), 
+                         y = RETURN_TO_SCALE,
+                         fill = DECISION_COR)) +
   geom_col(alpha=0.75) +
   geom_hline(yintercept = 1, linetype = "dashed", color = "red") +
   geom_text(aes(label = rank), hjust = -0.2, size = 3) +
@@ -440,7 +372,7 @@ ggplot(RETURN_RANK,
   theme_minimal() +
   theme(legend.position = "none")
 
-ggplot(RETURN_RANK, aes(x = RETURN_TO_SCALE)) +
+returnHist <- ggplot(RETURN_RANK, aes(x = RETURN_TO_SCALE)) +
   geom_histogram(bins = 15, fill = "#1b9e77", color = "white", alpha = 0.9) +
   geom_vline(xintercept = 1, linetype = "dashed", color = "red") +
   labs(
@@ -450,9 +382,8 @@ ggplot(RETURN_RANK, aes(x = RETURN_TO_SCALE)) +
     subtitle = "Constant Return at Red Line"
   ) +
   theme_minimal()
-```
 
-```{r scatter-tech-return}
+# Technology VS Return of Scale
 SCATTER_TECH_RETURN <- countries_df %>%
   select(COUNTRY_NAME, Y, DECISION_COR,
          TECHNOLOGY, LABOUR_ELASTICITY, CAPITAL_ELASTICITY) %>%
@@ -461,11 +392,11 @@ SCATTER_TECH_RETURN <- countries_df %>%
     RETURN_TO_SCALE = LABOUR_ELASTICITY + CAPITAL_ELASTICITY
   )
 
-ggplot(SCATTER_TECH_RETURN, 
-       aes(x = TECHNOLOGY, 
-           y = RETURN_TO_SCALE,
-           size = Y,
-           color = DECISION_COR)) +
+returnScatter <- ggplot(SCATTER_TECH_RETURN, 
+                        aes(x = TECHNOLOGY, 
+                            y = RETURN_TO_SCALE,
+                            size = Y,
+                            color = DECISION_COR)) +
   geom_point(alpha = 0.1) +
   geom_hline(yintercept = 1, linetype = "dashed", color = "red") +
   scale_color_manual(values = c(
@@ -476,8 +407,6 @@ ggplot(SCATTER_TECH_RETURN,
     x = "Technology",
     y = "Return to Scale",
     title = "Technology vs Returns to Scale"
-    ) +
+  ) +
   theme_minimal() +
   theme(legend.position = "none")
-```
-
