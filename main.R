@@ -179,7 +179,7 @@ for (i in seq_along(countries_data)) {
   SST <- t(Y) %*% (In - J / n) %*% Y
   SSR <- t(Y) %*% (H - J / n) %*% Y
   SSE <- SST - SSR
-  
+
   MSR <- SSR / df1
   
   # ---  Estimator of prediction error ---
@@ -223,8 +223,11 @@ for (i in seq_along(countries_data)) {
       R_ADJUSTED = as.vector(R_ADJUSTED),
       MSE = as.vector(MSE),
       AIC = as.vector(AIC),
-      BIC = as.vector(BIC)
+      BIC = as.vector(BIC),
+      VIF_LABOUR= C[5] / solve(t(country$L) %*% country$L),
+      VIF_CAPITAL = C[9] / solve(t(country$K) %*% country$K)
     )
+
 }
 
 ## Significant Tests
